@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .protocol import MODEL, NOTIFY, SERVICE, TARE, WRITE, Decoder, command
+from .protocol import MODEL, NOTIFY, TARE, WRITE, Decoder, command
 
 DOMAIN = "timemore_dot"
 PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
@@ -124,18 +124,11 @@ class Scale(DataUpdateCoordinator[Readings | None]):
                     self.hass, self.address, connectable=True
                 )
                 if device is not None:
-                    info = bluetooth.async_last_service_info(
-                        self.hass, self.address, connectable=True
-                    )
-                    pair = (
-                        info is not None
-                        and SERVICE in info.service_uuids
-                        and info.manufacturer_data.get(65535, b"").startswith(b"\x02\x01")
-                    )
-                    LOGGER.debug("Connecting to the Dot (pairing requested: %s)", pair)
+                    # General advertising lets a new central connect over GATT.
+                    # Forcing OS-level bonding can fail even when GATT works.
+                    LOGGER.debug("Connecting to the Dot over GATT")
                     client = await establish_connection(
-                        BleakClientWithServiceCache, device, "Timemore Dot",
-                        max_attempts=2, pair=pair,
+                        BleakClientWithServiceCache, device, "Timemore Dot", max_attempts=2
                     )
                     if await self.subscribe(client):
                         while client.is_connected:

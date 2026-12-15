@@ -18,8 +18,8 @@ DOMAIN = "timemore_dot"
 ADDRESS = "AA:BB:CC:DD:EE:01"
 
 
-@pytest.mark.parametrize(("advertisement", "pair"), [(b"\2\1", True), (b"\1\1", False)])
-async def test_pairing_only_in_general_mode(hass, advertisement, pair):
+@pytest.mark.parametrize("advertisement", [b"\2\1", b"\1\1"])
+async def test_connects_without_forcing_a_bond(hass, advertisement):
     from custom_components.timemore_dot import Scale
 
     scale = Scale(hass, ADDRESS)
@@ -32,7 +32,7 @@ async def test_pairing_only_in_general_mode(hass, advertisement, pair):
         pytest.raises(asyncio.CancelledError),
     ):
         await scale._run()
-    assert connect.call_args.kwargs["pair"] is pair
+    assert not connect.call_args.kwargs.get("pair", False)
 
 
 @pytest.mark.parametrize("accepted", [True, False])
