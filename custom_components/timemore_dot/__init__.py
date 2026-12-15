@@ -18,6 +18,7 @@ from .protocol import MODEL, NOTIFY, TARE, WRITE, Decoder, command
 DOMAIN = "timemore_dot"
 PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
 LOGGER = logging.getLogger(__name__)
+GATT_SETUP_TIMEOUT = 10
 
 
 @dataclass(frozen=True)
@@ -130,7 +131,12 @@ class Scale(DataUpdateCoordinator[Readings | None]):
                     client = await establish_connection(
                         BleakClientWithServiceCache, device, "Timemore Dot", max_attempts=2
                     )
-                    if await self.subscribe(client):
+                    try:
+                        async with asyncio.timeout(GATT_SETUP_TIMEOUT):
+                            subscribed = await self.subscribe(client)
+                    except TimeoutError as error:
+                        raise TimeoutError("reading the Dot model or subscribing to telemetry") from error
+                    if subscribed:
                         while client.is_connected:
                             await asyncio.wait_for(self._sample.wait(), timeout=15)
                             self._sample.clear()

@@ -119,6 +119,34 @@ async def test_wrong_device_does_not_subscribe(hass, enable_custom_integrations)
     client.write_gatt_char.assert_not_called()
 
 
+async def test_stalled_subscription_disconnects_before_retry(hass):
+    from custom_components.timemore_dot import Scale
+
+    scale = Scale(hass, ADDRESS)
+    client = AsyncMock()
+    client.read_gatt_char.return_value = b"TES017"
+    disconnected = asyncio.Event()
+
+    async def stalled_notification(*args):
+        await asyncio.Event().wait()
+
+    client.start_notify.side_effect = stalled_notification
+    client.disconnect.side_effect = disconnected.set
+    with (
+        patch("homeassistant.components.bluetooth.async_ble_device_from_address", return_value=object()),
+        patch("custom_components.timemore_dot.establish_connection", return_value=client),
+        patch("custom_components.timemore_dot.GATT_SETUP_TIMEOUT", 0.01),
+    ):
+        task = asyncio.create_task(scale._run())
+        try:
+            await asyncio.wait_for(disconnected.wait(), timeout=1)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    client.disconnect.assert_awaited_once()
+
+
 async def test_manual_flow_without_visible_scale(hass, enable_custom_integrations):
     with patch("homeassistant.components.bluetooth.async_discovered_service_info", return_value=[]):
         result = await hass.config_entries.flow.async_init(
