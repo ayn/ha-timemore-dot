@@ -2,21 +2,52 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "user": {"title": "Select your scale", "data": {"address": "Timemore Dot"}},
-      "confirm": {"title": "Add Timemore Dot", "description": "Connect to the discovered Bluetooth scale."}
+      "user": {
+        "title": "Select your scale",
+        "data": {
+          "address": "Timemore Dot"
+        }
+      },
+      "confirm": {
+        "title": "Add Timemore Dot",
+        "description": "Hold the button underneath the Dot until its white LED flashes rapidly, then continue to pair it. If already paired to this Home Assistant host, a short press is enough."
+      },
+      "reconfigure": {
+        "title": "Pair the Timemore Dot again",
+        "description": "Hold the button underneath the Dot until its white LED flashes rapidly, then continue to pair it again."
+      }
     },
     "abort": {
       "already_configured": "This scale is already configured.",
       "no_devices_found": "No Timemore Dot was found. Turn it on and close other apps connected to it.",
       "unsupported_device": "The Bluetooth device does not match a Timemore Dot."
+    },
+    "error": {
+      "cannot_pair": "Bluetooth pairing failed. Close any phone app connected to the scale, put the Dot into fast-flashing pairing mode, and try again.",
+      "device_unavailable": "The Dot is unavailable. Move it closer to Home Assistant and wake it.",
+      "pairing_mode_required": "Hold the button underneath the Dot until its white light flashes rapidly, then try again.",
+      "unsupported_adapter": "Pairing requires a local BlueZ adapter. Bluetooth proxy pairing is not supported yet."
     }
   },
   "entity": {
-    "button": {"tare": {"name": "Tare"}},
+    "button": {
+      "tare": {
+        "name": "Tare"
+      }
+    },
     "sensor": {
-    "weight": {"name": "Weight"},
-    "flow": {"name": "Flow rate"},
-    "timer": {"name": "Timer"},
-    "battery": {"name": "Battery"}
-  }}
+      "weight": {
+        "name": "Weight"
+      },
+      "flow": {
+        "name": "Flow rate"
+      },
+      "timer": {
+        "name": "Timer"
+      },
+      "battery": {
+        "name": "Battery"
+      }
+    }
+  }
 }

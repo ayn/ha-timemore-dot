@@ -154,3 +154,66 @@ async def test_manual_flow_without_visible_scale(hass, enable_custom_integration
         )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_devices_found"
+
+
+async def test_manual_flow_pairs_after_user_confirms_and_retries(
+    hass, enable_custom_integrations
+):
+    info = SimpleNamespace(
+        address=ADDRESS, connectable=True, manufacturer_data={65535: b"\2\1"},
+        service_uuids=[SERVICE],
+    )
+    device = SimpleNamespace(address=ADDRESS)
+    with (
+        patch("homeassistant.components.bluetooth.async_discovered_service_info", return_value=[info]),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
+        patch("homeassistant.components.bluetooth.async_ble_device_from_address", return_value=device),
+        patch("custom_components.timemore_dot.Scale.start"),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        assert result["type"] is FlowResultType.FORM
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"address": ADDRESS}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "confirm"
+        with patch("custom_components.timemore_dot.config_flow.async_pair_dot",
+                   side_effect=["cannot_pair", None]) as pair:
+            failed = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+            assert failed["errors"] == {"base": "cannot_pair"}
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert pair.await_count == 2
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_reconfigure_pauses_the_existing_connection_worker(hass, enable_custom_integrations):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Timemore Dot", data={"address": ADDRESS}, unique_id=ADDRESS
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.timemore_dot.Scale.start"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    scale = entry.runtime_data
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert flow["step_id"] == "reconfigure"
+
+    async def fail_pairing(address):
+        assert address == ADDRESS
+        stop.assert_awaited_once()
+        start.assert_not_called()
+        return "cannot_pair"
+
+    with (
+        patch.object(scale, "stop", new_callable=AsyncMock) as stop,
+        patch.object(scale, "start") as start,
+        patch("custom_components.timemore_dot.config_flow.DotConfigFlow._async_pair", side_effect=fail_pairing),
+    ):
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    assert result["errors"] == {"base": "cannot_pair"}
+    start.assert_called_once_with(entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)

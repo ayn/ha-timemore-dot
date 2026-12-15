@@ -17,21 +17,20 @@ For the first connection, hold the scale's underside button for about three
 seconds until the LED flashes white rapidly. Keep it near the Home Assistant
 Bluetooth adapter and close any phone or brewing app connected to the scale.
 Accept the discovered **Timemore Dot** in **Settings → Devices & services**, or
-add the integration manually while the scale is awake. If the Dot briefly goes
-solid and starts flashing again, see the BlueZ pairing steps below.
+add the integration manually while the scale is awake. Confirm pairing in
+Home Assistant. The Dot's white LED turns solid once connected. For later uses,
+wake it with a short press.
 
 Keep the scale set to grams. The integration reads the unit from the device and
 only displays weight and flow when it can verify grams. Readings become
 unavailable when the Bluetooth stream disconnects or times out. The **Tare**
 button zeros the scale while it is connected.
 
-### First-time pairing on Linux
+### Troubleshooting pairing on Linux
 
-A Linux host using BlueZ may discover the Dot but drop the connection during
-notification setup. If the host log says `No agent available` or
-`device_confirm_passkey: Operation not permitted`, bond the scale once on the
-Home Assistant host. Use a host terminal with access to the same BlueZ
-controller as Home Assistant.
+Pairing from Home Assistant requires a local BlueZ adapter. If the Dot loses its
+bond, open its integration menu and choose **Reconfigure** to pair it again. A host terminal with access to the
+same BlueZ controller can also be used to troubleshoot pairing.
 
 1. Temporarily disable the **Timemore Dot** integration if it is already
    configured, so it does not try to connect during pairing.
