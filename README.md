@@ -28,9 +28,8 @@ button zeros the scale while it is connected.
 
 ### Troubleshooting pairing on Linux
 
-Pairing from Home Assistant requires a local BlueZ adapter. If the previous
-version left the Dot unbonded, disable it, remove its Home Assistant entry,
-and add it again using the guided setup. A host terminal with access to the
+Pairing from Home Assistant requires a local BlueZ adapter. If the Dot loses its
+bond, open its integration menu and choose **Reconfigure** to pair it again. A host terminal with access to the
 same BlueZ controller can also be used to troubleshoot pairing.
 
 1. Temporarily disable the **Timemore Dot** integration if it is already

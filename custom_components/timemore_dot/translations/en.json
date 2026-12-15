@@ -11,6 +11,10 @@
       "confirm": {
         "title": "Add Timemore Dot",
         "description": "Hold the button underneath the Dot until its white LED flashes rapidly, then continue to pair it. If already paired to this Home Assistant host, a short press is enough."
+      },
+      "reconfigure": {
+        "title": "Pair the Timemore Dot again",
+        "description": "Hold the button underneath the Dot until its white LED flashes rapidly, then continue to pair it again."
       }
     },
     "abort": {

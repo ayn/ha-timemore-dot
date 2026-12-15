@@ -26,20 +26,38 @@ class DotConfigFlow(ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             address = self.unique_id
-            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
-            device = bluetooth.async_ble_device_from_address(
-                self.hass, address, connectable=True
-            )
-            if device is None or info is None or not is_dot(info.manufacturer_data, info.service_uuids):
-                errors["base"] = "device_unavailable"
+            if error := await self._async_pair(address):
+                errors["base"] = error
             else:
-                pairing_mode = info.manufacturer_data[65535][:2] == b"\x02\x01"
-                if error := await async_pair_dot(device, pairing_mode=pairing_mode):
-                    errors["base"] = error
-                else:
-                    return self.async_create_entry(title="Timemore Dot", data={"address": address})
+                return self.async_create_entry(title="Timemore Dot", data={"address": address})
         self._set_confirm_only()
         return self.async_show_form(step_id="confirm", errors=errors)
+
+    async def async_step_reconfigure(self, user_input=None):
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            scale = getattr(entry, "runtime_data", None)
+            if scale is not None:
+                await scale.stop()
+            try:
+                error = await self._async_pair(entry.data["address"])
+            finally:
+                if scale is not None:
+                    scale.start(entry)
+            if error:
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(entry)
+        return self.async_show_form(step_id="reconfigure", errors=errors)
+
+    async def _async_pair(self, address):
+        info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+        device = bluetooth.async_ble_device_from_address(self.hass, address, connectable=True)
+        if device is None or info is None or not is_dot(info.manufacturer_data, info.service_uuids):
+            return "device_unavailable"
+        pairing_mode = info.manufacturer_data[65535][:2] == b"\x02\x01"
+        return await async_pair_dot(device, pairing_mode=pairing_mode)
 
     async def async_step_user(self, user_input=None):
         configured = self._async_current_ids()
