@@ -26,6 +26,36 @@ only displays weight and flow when it can verify grams. Readings become
 unavailable when the Bluetooth stream disconnects or times out. The **Tare**
 button zeros the scale while it is connected.
 
+## Optional dashboard card
+
+Paste this into a **Manual** card on an existing Home Assistant dashboard.
+If you renamed the entities or added more than one Dot, use the entity IDs
+listed on the scale's device page.
+
+```yaml
+type: entities
+title: Timemore Dot
+show_header_toggle: false
+entities:
+  - entity: sensor.timemore_dot_weight
+    name: Weight
+  - entity: sensor.timemore_dot_flow_rate
+    name: Flow rate
+  - entity: sensor.timemore_dot_timer
+    name: Timer
+  - entity: sensor.timemore_dot_battery
+    name: Battery
+  - type: button
+    entity: button.timemore_dot_tare
+    name: Tare
+    action_name: Zero scale
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.timemore_dot_tare
+```
+
 ### Troubleshooting pairing on Linux
 
 Pairing from Home Assistant requires a local BlueZ adapter. If the Dot loses its
