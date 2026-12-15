@@ -13,8 +13,9 @@ HACS, install **Timemore Dot**, and restart Home Assistant. For a manual install
 copy `custom_components/timemore_dot` into the Home Assistant configuration's
 `custom_components` directory and restart.
 
-Turn on the scale near a Home Assistant Bluetooth adapter or a Bluetooth proxy
-that supports active connections. Close any phone or brewing app currently
+For the first connection, hold the scale's underside button for about three
+seconds until the LED flashes white rapidly. Keep it near a Home Assistant
+Bluetooth adapter that supports pairing. Close any phone or brewing app
 connected to the scale. Accept the discovered **Timemore Dot** in **Settings →
 Devices & services**, or add the integration manually while the scale is awake.
 

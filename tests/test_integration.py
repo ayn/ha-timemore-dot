@@ -1,4 +1,6 @@
 """Exercise HA's actual config entry and entity lifecycle with fake GATT."""
+import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -10,10 +12,27 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.timemore_dot.protocol import command
+from custom_components.timemore_dot.protocol import SERVICE, command
 
 DOMAIN = "timemore_dot"
 ADDRESS = "AA:BB:CC:DD:EE:01"
+
+
+@pytest.mark.parametrize(("advertisement", "pair"), [(b"\2\1", True), (b"\1\1", False)])
+async def test_pairing_only_in_general_mode(hass, advertisement, pair):
+    from custom_components.timemore_dot import Scale
+
+    scale = Scale(hass, ADDRESS)
+    device = SimpleNamespace(address=ADDRESS)
+    seen = SimpleNamespace(manufacturer_data={65535: advertisement}, service_uuids=[SERVICE])
+    with (
+        patch("homeassistant.components.bluetooth.async_ble_device_from_address", return_value=device),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=seen),
+        patch("custom_components.timemore_dot.establish_connection", side_effect=asyncio.CancelledError) as connect,
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await scale._run()
+    assert connect.call_args.kwargs["pair"] is pair
 
 
 @pytest.mark.parametrize("accepted", [True, False])
