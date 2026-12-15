@@ -19,6 +19,7 @@ DOMAIN = "timemore_dot"
 PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
 LOGGER = logging.getLogger(__name__)
 GATT_SETUP_TIMEOUT = 10
+NOTIFY_START_GRACE = 0.5
 
 
 @dataclass(frozen=True)
@@ -111,10 +112,21 @@ class Scale(DataUpdateCoordinator[Readings | None]):
                 self.async_set_updated_data(values)
 
         self._client = client
-        await client.start_notify(NOTIFY, notification)
-        await client.write_gatt_char(WRITE, command(2, 6), response=False)
-        await asyncio.sleep(0.15)
-        await client.write_gatt_char(WRITE, command(2, 5), response=False)
+        subscription = asyncio.create_task(client.start_notify(NOTIFY, notification))
+        try:
+            # BlueZ may keep StartNotify pending while the scale is ready to
+            # receive its initial queries. Start listening before sending them.
+            await asyncio.wait({subscription}, timeout=NOTIFY_START_GRACE)
+            if subscription.done():
+                subscription.result()
+            await client.write_gatt_char(WRITE, command(2, 6), response=False)
+            await asyncio.sleep(0.15)
+            await client.write_gatt_char(WRITE, command(2, 5), response=False)
+            await subscription
+        finally:
+            if not subscription.done():
+                subscription.cancel()
+            await asyncio.gather(subscription, return_exceptions=True)
         return True
 
     async def _run(self):

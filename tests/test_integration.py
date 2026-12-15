@@ -119,6 +119,30 @@ async def test_wrong_device_does_not_subscribe(hass, enable_custom_integrations)
     client.write_gatt_char.assert_not_called()
 
 
+async def test_initial_queries_can_run_while_notifications_are_pending(hass):
+    from custom_components.timemore_dot import Scale
+
+    scale = Scale(hass, ADDRESS)
+    client = AsyncMock()
+    client.read_gatt_char.return_value = b"TES017"
+    notification_started = asyncio.Event()
+    first_query = asyncio.Event()
+
+    async def delayed_subscription(*args):
+        notification_started.set()
+        await first_query.wait()
+
+    async def write_query(*args, **kwargs):
+        assert notification_started.is_set()
+        first_query.set()
+
+    client.start_notify.side_effect = delayed_subscription
+    client.write_gatt_char.side_effect = write_query
+    with patch("custom_components.timemore_dot.NOTIFY_START_GRACE", 0.01):
+        assert await asyncio.wait_for(scale.subscribe(client), timeout=1)
+    assert client.write_gatt_char.await_count == 2
+
+
 async def test_stalled_subscription_disconnects_before_retry(hass):
     from custom_components.timemore_dot import Scale
 
