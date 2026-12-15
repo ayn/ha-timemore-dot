@@ -4,14 +4,22 @@ Local Bluetooth integration for the TIMEMORE Black Mirror Dot, model **TES017**.
 It exposes live weight in grams, flow rate in grams per second, elapsed timer
 seconds, and battery percentage.
 
-[![Open in HACS or Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ayn&repository=ha-timemore-dot&category=integration)
+<!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
-Add this repository as a custom integration in Home Assistant Marketplace or
-HACS, install **Timemore Dot**, and restart Home Assistant. For a manual install,
-copy `custom_components/timemore_dot` into the Home Assistant configuration's
-`custom_components` directory and restart.
+In **Settings → Marketplace**, search for **Timemore Dot** and select **Install**.
+If it does not appear in search yet, use the button below to add this repository
+directly. The same button opens HACS on older Home Assistant versions.
+
+[![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ayn&repository=ha-timemore-dot&category=integration)
+
+For a manual install, copy `custom_components/timemore_dot` into the Home
+Assistant configuration's `custom_components` directory and restart.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Pairing and use
 
 For the first connection, hold the scale's underside button for about three
 seconds until the LED flashes white rapidly. Keep it near the Home Assistant
@@ -59,8 +67,9 @@ entities:
 ## Troubleshooting pairing on Linux
 
 Pairing from Home Assistant requires a local BlueZ adapter. If the Dot loses its
-bond, open its integration menu and choose **Reconfigure** to pair it again. A host terminal with access to the
-same BlueZ controller can also be used to troubleshoot pairing.
+bond, open its integration menu and choose **Reconfigure** to pair it again. A
+host terminal with access to the same BlueZ controller can also help troubleshoot
+pairing.
 
 1. Temporarily disable the **Timemore Dot** integration if it is already
    configured, so it does not try to connect during pairing.
