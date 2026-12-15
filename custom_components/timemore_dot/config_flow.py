@@ -1,0 +1,48 @@
+"""Discover and configure a Timemore Black Mirror Dot."""
+
+import voluptuous as vol
+from homeassistant.components import bluetooth
+from homeassistant.config_entries import ConfigFlow
+
+from . import DOMAIN
+from .protocol import is_dot
+
+
+class DotConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_bluetooth(self, discovery_info):
+        if not discovery_info.connectable or not is_dot(
+            discovery_info.manufacturer_data, discovery_info.service_uuids
+        ):
+            return self.async_abort(reason="unsupported_device")
+        await self.async_set_unique_id(discovery_info.address.upper())
+        self._abort_if_unique_id_configured()
+        self.context["title_placeholders"] = {"name": "Timemore Dot"}
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="Timemore Dot", data={"address": self.unique_id})
+        self._set_confirm_only()
+        return self.async_show_form(step_id="confirm")
+
+    async def async_step_user(self, user_input=None):
+        configured = self._async_current_ids()
+        devices = {
+            info.address.upper(): f"Timemore Dot ({info.address[-5:]})"
+            for info in bluetooth.async_discovered_service_info(self.hass, connectable=True)
+            if info.address.upper() not in configured
+            and is_dot(info.manufacturer_data, info.service_uuids)
+        }
+        if not devices:
+            return self.async_abort(reason="no_devices_found")
+        if user_input is not None and user_input.get("address") in devices:
+            address = user_input["address"]
+            await self.async_set_unique_id(address)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(title="Timemore Dot", data={"address": address})
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema({vol.Required("address"): vol.In(devices)}),
+        )

@@ -1,0 +1,20 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {"title": "Select your scale", "data": {"address": "Timemore Dot"}},
+      "confirm": {"title": "Add Timemore Dot", "description": "Connect to the discovered Bluetooth scale."}
+    },
+    "abort": {
+      "already_configured": "This scale is already configured.",
+      "no_devices_found": "No Timemore Dot was found. Turn it on and close other apps connected to it.",
+      "unsupported_device": "The Bluetooth device does not match a Timemore Dot."
+    }
+  },
+  "entity": {"sensor": {
+    "weight": {"name": "Weight"},
+    "flow": {"name": "Flow rate"},
+    "timer": {"name": "Timer"},
+    "battery": {"name": "Battery"}
+  }}
+}
