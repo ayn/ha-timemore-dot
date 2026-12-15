@@ -8,6 +8,7 @@ WRITE = "0000fff2-0000-1000-8000-00805f9b34fb"
 MODEL = "00002a24-0000-1000-8000-00805f9b34fb"
 HEADER = b"\xa5\x5a"
 MAX_PAYLOAD = 64
+TARE = 0x0D
 
 
 def is_dot(manufacturer_data, services):
@@ -71,7 +72,11 @@ def _sample(frame: bytes):
     checksum = int.from_bytes(frame[-2:], "big")
     # Some firmware emits zero checksums on its uplink. Validate every
     # nonzero checksum, and always enforce opcode, payload length and range.
-    if opcode not in (1, 2) or (checksum and crc16(frame[:-2]) != checksum):
+    if checksum and crc16(frame[:-2]) != checksum:
+        return None
+    if opcode == 3 and code == TARE and payload in (b"\0", b"\1"):
+        return payload == b"\1"
+    if opcode not in (1, 2):
         return None
     if opcode == 1 and code == 1 and len(payload) == 9:
         weight, flow, timer, overload = unpack(">ihHB", payload)

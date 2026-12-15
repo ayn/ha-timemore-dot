@@ -1,9 +1,12 @@
 """Exercise HA's actual config entry and entity lifecycle with fake GATT."""
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from homeassistant import config_entries
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -11,6 +14,47 @@ from custom_components.timemore_dot.protocol import command
 
 DOMAIN = "timemore_dot"
 ADDRESS = "AA:BB:CC:DD:EE:01"
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+async def test_tare_button_waits_for_scale_reply(hass, enable_custom_integrations, accepted):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Timemore Dot", data={"address": ADDRESS}, unique_id=ADDRESS
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.timemore_dot.Scale.start"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{ADDRESS}_tare")
+    assert button is not None
+    assert hass.states.get(button).state == STATE_UNAVAILABLE
+
+    client = AsyncMock()
+    client.read_gatt_char.return_value = b"TES017"
+    client.is_connected = True
+    await entry.runtime_data.subscribe(client)
+    callback = client.start_notify.call_args.args[1]
+
+    async def echo_tare(uuid, packet, *, response):
+        assert uuid.startswith("0000fff2-")
+        assert packet == command(3, 13)
+        assert response is False
+        callback(None, command(3, 13, bytes([accepted])))
+
+    client.write_gatt_char.side_effect = echo_tare
+    callback(None, command(1, 1, bytes(9)))
+    if accepted:
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    else:
+        with pytest.raises(HomeAssistantError, match="rejected"):
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert client.write_gatt_char.await_count == 3
+
+    client.is_connected = False
+    with pytest.raises(HomeAssistantError, match="disconnected"):
+        await entry.runtime_data.async_tare()
+    assert client.write_gatt_char.await_count == 3
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_config_entry_updates_sensors_and_unloads(hass, enable_custom_integrations):

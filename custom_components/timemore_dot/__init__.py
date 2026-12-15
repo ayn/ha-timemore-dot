@@ -9,12 +9,14 @@ from bleak.exc import BleakError
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 from homeassistant.components import bluetooth
 from homeassistant.const import Platform
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .protocol import MODEL, NOTIFY, WRITE, Decoder, command
+from .protocol import MODEL, NOTIFY, TARE, WRITE, Decoder, command
 
 DOMAIN = "timemore_dot"
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
 LOGGER = logging.getLogger(__name__)
 
 
@@ -35,6 +37,41 @@ class Scale(DataUpdateCoordinator[Readings | None]):
         self.address = address
         self._task = None
         self._sample = asyncio.Event()
+        self._client = None
+        self._tare_lock = asyncio.Lock()
+        self._tare_reply: asyncio.Future[bool | None] | None = None
+        self.device_info = DeviceInfo(
+            identifiers={(DOMAIN, address)},
+            connections={(CONNECTION_BLUETOOTH, address)},
+            manufacturer="Timemore",
+            name="Timemore Dot",
+            model="Black Mirror Dot (TES017)",
+        )
+
+    @property
+    def connected(self):
+        return self._client is not None and self._client.is_connected
+
+    async def async_tare(self):
+        async with self._tare_lock:
+            client = self._client
+            if client is None or not client.is_connected:
+                raise HomeAssistantError("The Timemore Dot is disconnected.")
+            self._tare_reply = self.hass.loop.create_future()
+            try:
+                async with asyncio.timeout(3):
+                    await client.write_gatt_char(WRITE, command(3, TARE), response=False)
+                    accepted = await self._tare_reply
+            except TimeoutError as error:
+                raise HomeAssistantError("The Timemore Dot did not confirm tare.") from error
+            except BleakError as error:
+                raise HomeAssistantError("Could not send tare to the Timemore Dot.") from error
+            finally:
+                self._tare_reply = None
+            if accepted is None:
+                raise HomeAssistantError("The Timemore Dot disconnected during tare.")
+            if not accepted:
+                raise HomeAssistantError("The Timemore Dot rejected tare.")
 
     def start(self, entry):
         self._task = entry.async_create_background_task(
@@ -51,6 +88,7 @@ class Scale(DataUpdateCoordinator[Readings | None]):
     async def subscribe(self, client):
         model = await client.read_gatt_char(MODEL)
         if model.rstrip(b"\0").strip() != b"TES017":
+            LOGGER.debug("Connected Bluetooth device did not report model TES017")
             return False
         decoder = Decoder()
         self._sample.clear()
@@ -66,9 +104,12 @@ class Scale(DataUpdateCoordinator[Readings | None]):
                     values = replace(values, battery=sample)
                 elif code == 6:
                     values = replace(values, unit=sample)
+                elif code == TARE and self._tare_reply and not self._tare_reply.done():
+                    self._tare_reply.set_result(sample)
             if values != (self.data or Readings()):
                 self.async_set_updated_data(values)
 
+        self._client = client
         await client.start_notify(NOTIFY, notification)
         await client.write_gatt_char(WRITE, command(2, 6), response=False)
         await asyncio.sleep(0.15)
@@ -91,8 +132,11 @@ class Scale(DataUpdateCoordinator[Readings | None]):
                             await asyncio.wait_for(self._sample.wait(), timeout=15)
                             self._sample.clear()
             except (BleakError, TimeoutError) as error:
-                LOGGER.debug("Dot Bluetooth connection ended: %s", type(error).__name__)
+                LOGGER.debug("Dot Bluetooth connection ended: %s: %s", type(error).__name__, error)
             finally:
+                self._client = None
+                if self._tare_reply and not self._tare_reply.done():
+                    self._tare_reply.set_result(None)
                 if self.data is not None:
                     self.async_set_updated_data(None)
                 if client is not None:

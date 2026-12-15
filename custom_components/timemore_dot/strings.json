@@ -11,7 +11,9 @@
       "unsupported_device": "The Bluetooth device does not match a Timemore Dot."
     }
   },
-  "entity": {"sensor": {
+  "entity": {
+    "button": {"tare": {"name": "Tare"}},
+    "sensor": {
     "weight": {"name": "Weight"},
     "flow": {"name": "Flow rate"},
     "timer": {"name": "Timer"},
