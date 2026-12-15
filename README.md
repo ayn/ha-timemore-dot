@@ -21,8 +21,7 @@ Devices & services**, or add the integration manually while the scale is awake.
 Keep the scale set to grams. The integration reads the unit from the device and
 only displays weight and flow when it can verify grams. Readings become
 unavailable when the Bluetooth stream disconnects or times out. The integration
-reconnects when the scale is in range and available. Tare, timer controls and
-espresso machine control are outside this version.
+reconnects when the scale is in range and available. The **Tare** button zeros the scale while it is connected.
 
 ## Protocol and tests
 

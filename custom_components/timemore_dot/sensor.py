@@ -6,10 +6,9 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import PERCENTAGE, UnitOfMass, UnitOfTime
-from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import DOMAIN, Scale
+from . import Scale
 
 SENSORS = (
     SensorEntityDescription(
@@ -39,13 +38,7 @@ class DotSensor(CoordinatorEntity[Scale], SensorEntity):
         super().__init__(scale)
         self.entity_description = description
         self._attr_unique_id = f"{scale.address}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, scale.address)},
-            connections={(CONNECTION_BLUETOOTH, scale.address)},
-            manufacturer="Timemore",
-            name="Timemore Dot",
-            model="Black Mirror Dot (TES017)",
-        )
+        self._attr_device_info = scale.device_info
 
     @property
     def native_value(self):
