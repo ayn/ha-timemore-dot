@@ -5,6 +5,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigFlow
 
 from . import DOMAIN
+from .pairing import async_pair_dot
 from .protocol import is_dot
 
 
@@ -22,10 +23,23 @@ class DotConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_confirm()
 
     async def async_step_confirm(self, user_input=None):
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="Timemore Dot", data={"address": self.unique_id})
+            address = self.unique_id
+            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+            device = bluetooth.async_ble_device_from_address(
+                self.hass, address, connectable=True
+            )
+            if device is None or info is None or not is_dot(info.manufacturer_data, info.service_uuids):
+                errors["base"] = "device_unavailable"
+            else:
+                pairing_mode = info.manufacturer_data[65535][:2] == b"\x02\x01"
+                if error := await async_pair_dot(device, pairing_mode=pairing_mode):
+                    errors["base"] = error
+                else:
+                    return self.async_create_entry(title="Timemore Dot", data={"address": address})
         self._set_confirm_only()
-        return self.async_show_form(step_id="confirm")
+        return self.async_show_form(step_id="confirm", errors=errors)
 
     async def async_step_user(self, user_input=None):
         configured = self._async_current_ids()
@@ -41,7 +55,7 @@ class DotConfigFlow(ConfigFlow, domain=DOMAIN):
             address = user_input["address"]
             await self.async_set_unique_id(address)
             self._abort_if_unique_id_configured()
-            return self.async_create_entry(title="Timemore Dot", data={"address": address})
+            return await self.async_step_confirm()
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required("address"): vol.In(devices)}),

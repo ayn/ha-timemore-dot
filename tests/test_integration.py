@@ -154,3 +154,35 @@ async def test_manual_flow_without_visible_scale(hass, enable_custom_integration
         )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_devices_found"
+
+
+async def test_manual_flow_pairs_after_user_confirms_and_retries(
+    hass, enable_custom_integrations
+):
+    info = SimpleNamespace(
+        address=ADDRESS, connectable=True, manufacturer_data={65535: b"\2\1"},
+        service_uuids=[SERVICE],
+    )
+    device = SimpleNamespace(address=ADDRESS)
+    with (
+        patch("homeassistant.components.bluetooth.async_discovered_service_info", return_value=[info]),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
+        patch("homeassistant.components.bluetooth.async_ble_device_from_address", return_value=device),
+        patch("custom_components.timemore_dot.Scale.start"),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        assert result["type"] is FlowResultType.FORM
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"address": ADDRESS}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "confirm"
+        with patch("custom_components.timemore_dot.config_flow.async_pair_dot",
+                   side_effect=["cannot_pair", None]) as pair:
+            failed = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+            assert failed["errors"] == {"base": "cannot_pair"}
+            result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert pair.await_count == 2
+        assert result["type"] is FlowResultType.CREATE_ENTRY
