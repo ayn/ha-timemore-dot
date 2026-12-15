@@ -186,3 +186,34 @@ async def test_manual_flow_pairs_after_user_confirms_and_retries(
             result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
         assert pair.await_count == 2
         assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_reconfigure_pauses_the_existing_connection_worker(hass, enable_custom_integrations):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Timemore Dot", data={"address": ADDRESS}, unique_id=ADDRESS
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.timemore_dot.Scale.start"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    scale = entry.runtime_data
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert flow["step_id"] == "reconfigure"
+
+    async def fail_pairing(address):
+        assert address == ADDRESS
+        stop.assert_awaited_once()
+        start.assert_not_called()
+        return "cannot_pair"
+
+    with (
+        patch.object(scale, "stop", new_callable=AsyncMock) as stop,
+        patch.object(scale, "start") as start,
+        patch("custom_components.timemore_dot.config_flow.DotConfigFlow._async_pair", side_effect=fail_pairing),
+    ):
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    assert result["errors"] == {"base": "cannot_pair"}
+    start.assert_called_once_with(entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
