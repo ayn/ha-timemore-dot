@@ -56,7 +56,7 @@ entities:
         entity_id: button.timemore_dot_tare
 ```
 
-### Troubleshooting pairing on Linux
+## Troubleshooting pairing on Linux
 
 Pairing from Home Assistant requires a local BlueZ adapter. If the Dot loses its
 bond, open its integration menu and choose **Reconfigure** to pair it again. A host terminal with access to the
